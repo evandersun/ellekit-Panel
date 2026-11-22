@@ -173,6 +173,32 @@ static int applyJetsam(NSDictionary *incoming) {
     return 0;
 }
 
+// The pid of SpringBoard, or -1. kinfo_proc truncates names, so compare up
+// to MAXCOMLEN.
+static pid_t EKSpringBoardPID(void) {
+    int mib[4] = { CTL_KERN, KERN_PROC, KERN_PROC_ALL, 0 };
+    size_t size = 0;
+    if (sysctl(mib, 4, NULL, &size, NULL, 0) != 0) return -1;
+
+    struct kinfo_proc *procs = malloc(size);
+    if (procs == NULL) return -1;
+    if (sysctl(mib, 4, procs, &size, NULL, 0) != 0) {
+        free(procs);
+        return -1;
+    }
+
+    pid_t found = -1;
+    size_t count = size / sizeof(struct kinfo_proc);
+    for (size_t i = 0; i < count; i++) {
+        if (strncmp(procs[i].kp_proc.p_comm, "SpringBoard", MAXCOMLEN) == 0) {
+            found = procs[i].kp_proc.p_pid;
+            break;
+        }
+    }
+    free(procs);
+    return found;
+}
+
 static int applyAction(NSString *action, NSDictionary *request) {
     NSString *p = markerPath();
 
@@ -246,6 +272,32 @@ static int applyAction(NSString *action, NSDictionary *request) {
             return 1;
         }
         return applyChoicy(table);
+    }
+
+    if ([action isEqualToString:@EKPANEL_ACTION_KILLSB]) {
+        // Force-quit SpringBoard with the marker in place, so the copy launchd
+        // starts again comes up without any tweak: safe mode.
+        if (!markerEnabled(p)) {
+            int fd = open(p.fileSystemRepresentation, O_CREAT | O_WRONLY, 0644);
+            if (fd < 0) {
+                EKWriteResult(@"error", [NSString stringWithFormat:
+                    @"Could not create %@ (errno %d).", p, errno]);
+                return 1;
+            }
+            close(fd);
+        }
+        pid_t sb = EKSpringBoardPID();
+        if (sb <= 0) {
+            EKWriteResult(@"error", @"SpringBoard is not running.");
+            return 1;
+        }
+        EKWriteResult(@"enabled",
+                      @"SpringBoard force-quit. It restarts in safe mode, with "
+                       "tweaks off.");
+        EKLog(@"kill: SIGKILL to SpringBoard (pid %d), safe mode marker set at %@",
+              sb, p);
+        kill(sb, SIGKILL);
+        return 0;
     }
 
     if ([action isEqualToString:@EKPANEL_ACTION_JETSAM]) {

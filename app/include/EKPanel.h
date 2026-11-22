@@ -36,6 +36,7 @@
 #define EKPANEL_ACTION_RESPRING "respring"  // restart SpringBoard
 #define EKPANEL_ACTION_JETSAM   "jetsam"    // write the addend table
 #define EKPANEL_ACTION_CHOICY   "choicy"    // write Choicy per-app settings
+#define EKPANEL_ACTION_KILLSB   "killsb"    // safe mode, then SIGKILL SpringBoard
 #define EKPANEL_ACTION_TRIMLOG  "trimlog"   // empty the log
 #define EKPANEL_ACTION_LOGON    "logon"     // logging turned on
 #define EKPANEL_ACTION_LOGOFF   "logoff"    // logging turned off

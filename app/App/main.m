@@ -19,6 +19,7 @@ enum {
     kSectionLogging,
     kSectionJetsam,
     kSectionChoicy,
+    kSectionDanger,
     kSectionCount
 };
 
@@ -184,7 +185,8 @@ enum {
         case kSectionInjection: return @"Tweak injection";
         case kSectionLogging:   return @"Log";
         case kSectionJetsam:    return @"Jetsam memory";
-        default:                return @"Per-app injection";
+        case kSectionChoicy:    return @"Per-app injection";
+        default:                return nil;
     }
 }
 
@@ -199,10 +201,14 @@ enum {
         case kSectionJetsam:
             return @"Extra memory, in megabytes, granted to each listed process "
                     "when it starts. The injection layer reads this table at spawn time.";
-        default:
+        case kSectionChoicy:
             return @"Choicy does the work: the dylib it injects reads these "
                     "settings and skips the tweaks you turn off, the next time "
                     "that app starts.";
+        default:
+            return @"Turns injection off and force-quits SpringBoard, so it "
+                    "comes back in safe mode with no tweak loaded. Use it when "
+                    "a tweak breaks SpringBoard.";
     }
 }
 
@@ -211,7 +217,8 @@ enum {
         case kSectionInjection: return 2;
         case kSectionLogging:   return 3;
         case kSectionChoicy:    return 1;
-        default:                return _jetsamKeys.count + 1;
+        case kSectionJetsam:    return _jetsamKeys.count + 1;
+        default:                return 1;
     }
 }
 
@@ -265,6 +272,14 @@ enum {
         cell.textLabel.textColor = self.view.tintColor;
         cell.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
         return cell;
+    }
+
+    if (ip.section == kSectionDanger) {
+        UITableViewCell *danger = [self plainCell];
+        danger.textLabel.text = @"Kill SpringBoard";
+        danger.textLabel.textColor = [UIColor systemRedColor];
+        danger.textLabel.textAlignment = NSTextAlignmentCenter;
+        return danger;
     }
 
     UITableViewCell *cell = [self plainCell];
@@ -340,6 +355,15 @@ enum {
                 [self runAction:@EKPANEL_ACTION_CHOICY payload:@{@"choicy": s}];
             }];
         [self.navigationController pushViewController:c animated:YES];
+        return;
+    }
+
+    if (ip.section == kSectionDanger) {
+        [self confirmTitle:@"Kill SpringBoard"
+                   message:@"Injection turns off and SpringBoard is killed outright. "
+                            "It comes back in safe mode, with no tweak loaded."
+                actionName:@"Kill"
+                    action:@EKPANEL_ACTION_KILLSB];
         return;
     }
 
