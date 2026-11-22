@@ -46,7 +46,7 @@
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
-	<string>1.3</string>
+	<string>1.5</string>
 	<key>CFBundleVersion</key>
 	<string>1</string>
 	<key>LSRequiresIPhoneOS</key>
@@ -58,6 +58,8 @@
 		<integer>1</integer>
 		<integer>2</integer>
 	</array>
+	<key>NSFaceIDUsageDescription</key>
+	<string>Face ID confirms it is you before SpringBoard is force-quit.</string>
 	<key>UILaunchScreen</key>
 	<dict/>
 	<key>UISupportedInterfaceOrientations</key>

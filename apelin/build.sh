@@ -25,7 +25,7 @@ BASE="-fobjc-arc -O2 -Iapp/include -Iapp/daemon $BDEF"
 # package would not run on a device that only has arm64e. A universal binary
 # lets each device pick the slice it accepts.
 for slice in arm64 arm64e; do
-    clang -arch $slice $BASE -framework UIKit -framework Foundation \
+    clang -arch $slice $BASE -framework UIKit -framework Foundation -framework LocalAuthentication \
         -o "$out/ellekit-panel.$slice" app/App/main.m app/App/ChoicyApps.m app/include/EKPanelPaths.m
     clang -arch $slice $BASE -framework Foundation \
         -o "$out/ekpaneld.$slice" app/daemon/ekpaneld.m app/include/EKPanelPaths.m

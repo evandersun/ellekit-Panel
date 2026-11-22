@@ -8,6 +8,7 @@
 #import <UIKit/UIKit.h>
 #import "EKPanel.h"
 #import "ekpanel.h"
+#import <LocalAuthentication/LocalAuthentication.h>
 #import "ChoicyApps.h"
 
 static NSString *const kRequestPath = @EKPANEL_REQUEST_PATH;
@@ -359,11 +360,7 @@ enum {
     }
 
     if (ip.section == kSectionDanger) {
-        [self confirmTitle:@"Kill SpringBoard"
-                   message:@"Injection turns off and SpringBoard is killed outright. "
-                            "It comes back in safe mode, with no tweak loaded."
-                actionName:@"Kill"
-                    action:@EKPANEL_ACTION_KILLSB];
+        [self promptKillAuthenticated];
         return;
     }
 
@@ -432,6 +429,49 @@ enum {
             [self saveJetsam];
         }]];
     [self presentViewController:a animated:YES completion:nil];
+}
+
+// The escape hatch is guarded by the system: Face ID first, and the device
+// passcode when that fails or is not available.
+- (void)promptKillAuthenticated {
+    LAContext *context = [[LAContext alloc] init];
+    NSError *error = nil;
+    if (![context canEvaluatePolicy:LAPolicyDeviceOwnerAuthentication
+                              error:&error]) {
+        UIAlertController *a = [UIAlertController
+            alertControllerWithTitle:@"Authentication unavailable"
+            message:@"Set a device passcode to protect this button."
+            preferredStyle:UIAlertControllerStyleAlert];
+        [a addAction:[UIAlertAction actionWithTitle:@"OK"
+            style:UIAlertActionStyleDefault handler:nil]];
+        [self presentViewController:a animated:YES completion:nil];
+        return;
+    }
+
+    context.localizedFallbackTitle = @"Enter Passcode";
+    context.localizedCancelTitle = @"Cancel";
+    [context evaluatePolicy:LAPolicyDeviceOwnerAuthentication
+            localizedReason:@"Kill SpringBoard and leave it in safe mode."
+                      reply:^(BOOL success, NSError *authError) {
+        dispatch_async(dispatch_get_main_queue(), ^{
+            if (success) {
+                [self runAction:@EKPANEL_ACTION_KILLSB payload:nil];
+                return;
+            }
+            if (authError.code == LAErrorUserCancel ||
+                authError.code == LAErrorSystemCancel ||
+                authError.code == LAErrorAppCancel) {
+                return;
+            }
+            UIAlertController *a = [UIAlertController
+                alertControllerWithTitle:@"Not confirmed"
+                message:@"SpringBoard was not touched."
+                preferredStyle:UIAlertControllerStyleAlert];
+            [a addAction:[UIAlertAction actionWithTitle:@"OK"
+                style:UIAlertActionStyleDefault handler:nil]];
+            [self presentViewController:a animated:YES completion:nil];
+        });
+    }];
 }
 
 @end
