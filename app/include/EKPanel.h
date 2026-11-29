@@ -25,6 +25,11 @@
 #define EKPANEL_CHOICY_PATH \
     "/var/mobile/Library/Preferences/com.opa334.choicyprefs.plist"
 
+// RootHide injection list: while this file exists only the executable names
+// it lists get tweaks (whitelist mode).
+#define EKPANEL_RH_INJECT_PATH \
+    "/var/mobile/Library/RootHide/cn.zqbb.inject.plist"
+
 // Per-process memory addends the injection layer reads at spawn time.
 #define EKPANEL_JETSAM_PATH \
     "/var/mobile/Library/RootHide/cn.zqbb.jetsam.addend.plist"
@@ -37,6 +42,7 @@
 #define EKPANEL_ACTION_JETSAM   "jetsam"    // write the addend table
 #define EKPANEL_ACTION_CHOICY   "choicy"    // write Choicy per-app settings
 #define EKPANEL_ACTION_KILLSB   "killsb"    // safe mode, then SIGKILL SpringBoard
+#define EKPANEL_ACTION_RHINJECT "rhinject"  // write the RootHide inject list
 #define EKPANEL_ACTION_TRIMLOG  "trimlog"   // empty the log
 #define EKPANEL_ACTION_LOGON    "logon"     // logging turned on
 #define EKPANEL_ACTION_LOGOFF   "logoff"    // logging turned off

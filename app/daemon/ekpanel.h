@@ -16,5 +16,7 @@
 #define EKPANEL_RESULT_LOGSIZE  "logSize"   // bytes
 #define EKPANEL_RESULT_JETSAM   "jetsam"    // { process path : megabytes }
 #define EKPANEL_RESULT_CHOICY   "choicy"    // Choicy appSettings
+#define EKPANEL_RESULT_RHINJECT "rhinject"  // RootHide whitelist entries
+#define EKPANEL_RESULT_RHMODE   "rhinjectOn" // whitelist file present
 
 #endif /* EKPANELD_H */

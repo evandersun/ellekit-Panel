@@ -62,6 +62,9 @@ static NSDictionary *jetsamTable(void) {
     return [d isKindOfClass:[NSDictionary class]] ? d : @{};
 }
 
+static NSDictionary *rhInjectTable(void);
+static BOOL rhWhitelistActive(void);
+
 static void EKWriteResult(NSString *state, NSString *message);
 
 // Choicy's per-app settings, read from the file its dylib itself reads.
@@ -125,6 +128,8 @@ static void EKWriteResult(NSString *state, NSString *message) {
         @EKPANEL_RESULT_LOGSIZE : @(fileSize(EKPanelLogPath())),
         @EKPANEL_RESULT_JETSAM : jetsamTable(),
         @EKPANEL_RESULT_CHOICY : choicySettings(),
+        @EKPANEL_RESULT_RHINJECT : rhInjectTable(),
+        @EKPANEL_RESULT_RHMODE : @(rhWhitelistActive()),
     };
     [d writeToFile:path atomically:YES];
     chmod(path.fileSystemRepresentation, 0644);
@@ -199,6 +204,53 @@ static pid_t EKSpringBoardPID(void) {
     return found;
 }
 
+// RootHide's injection list. While the file exists the jailbreak injects only
+// the executable names it lists (whitelist mode); its absence means inject
+// everything. Its own app keeps the blacklist variant elsewhere, so this one
+// is edited and nothing else is touched.
+static NSString *rhInjectPath(void) {
+    return EKPanelBootstrapPath(@EKPANEL_RH_INJECT_PATH) ?: @EKPANEL_RH_INJECT_PATH;
+}
+
+static BOOL rhWhitelistActive(void) {
+    struct stat st;
+    return stat(rhInjectPath().fileSystemRepresentation, &st) == 0;
+}
+
+static NSDictionary *rhInjectTable(void) {
+    NSDictionary *d = [NSDictionary dictionaryWithContentsOfFile:rhInjectPath()];
+    return [d isKindOfClass:[NSDictionary class]] ? d : @{};
+}
+
+static int applyRhInject(NSDictionary *incoming) {
+    NSString *p = rhInjectPath();
+
+    NSMutableDictionary *clean = [NSMutableDictionary dictionary];
+    for (id key in incoming) {
+        if (![key isKindOfClass:[NSString class]]) continue;
+        if ([incoming[key] boolValue]) clean[key] = @YES;
+    }
+
+    if (clean.count == 0) {
+        EKWriteResult(@"error",
+                      @"Refusing to save an empty list: with no app "
+                       "listed, nothing would be injected anywhere.");
+        return 1;
+    }
+
+    if (![clean writeToFile:p atomically:YES]) {
+        EKWriteResult(@"error", [NSString stringWithFormat:
+            @"Could not write %@ (errno %d).", p, errno]);
+        return 1;
+    }
+    chmod(p.fileSystemRepresentation, 0644);
+    EKLog(@"roothide: inject list saved, %lu app%@ listed",
+          (unsigned long)clean.count, clean.count == 1 ? @"" : @"s");
+    EKWriteResult(markerEnabled(markerPath()) ? @"enabled" : @"disabled",
+                  @"Injection list saved. It applies the next time each app starts.");
+    return 0;
+}
+
 static int applyAction(NSString *action, NSDictionary *request) {
     NSString *p = markerPath();
 
@@ -263,6 +315,15 @@ static int applyAction(NSString *action, NSDictionary *request) {
               pid, on ? @"OFF" : @"ON");
         kill(pid, SIGTERM);
         return 0;
+    }
+
+    if ([action isEqualToString:@EKPANEL_ACTION_RHINJECT]) {
+        NSDictionary *list = request[@"rhinject"];
+        if (![list isKindOfClass:[NSDictionary class]]) {
+            EKWriteResult(@"error", @"The request had no injection list.");
+            return 1;
+        }
+        return applyRhInject(list);
     }
 
     if ([action isEqualToString:@EKPANEL_ACTION_CHOICY]) {

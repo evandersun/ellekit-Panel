@@ -10,6 +10,7 @@
 #import "ekpanel.h"
 #import <LocalAuthentication/LocalAuthentication.h>
 #import "ChoicyApps.h"
+#import "RootHideApps.h"
 
 static NSString *const kRequestPath = @EKPANEL_REQUEST_PATH;
 static NSString *const kResultPath =
@@ -20,6 +21,7 @@ enum {
     kSectionLogging,
     kSectionJetsam,
     kSectionChoicy,
+    kSectionRH,
     kSectionDanger,
     kSectionCount
 };
@@ -31,6 +33,8 @@ enum {
     NSDictionary *_status;
     NSMutableDictionary *_jetsam;
     NSDictionary *_choicy;
+    NSDictionary *_rhEntries;
+    BOOL _rhMode;
     NSArray *_jetsamKeys;
     NSLock *_lock;
     BOOL _busy;
@@ -106,6 +110,9 @@ enum {
     }
     NSDictionary *choicy = r[@EKPANEL_RESULT_CHOICY];
     _choicy = [choicy isKindOfClass:[NSDictionary class]] ? choicy : @{};
+    NSDictionary *rh = r[@EKPANEL_RESULT_RHINJECT];
+    _rhEntries = [rh isKindOfClass:[NSDictionary class]] ? rh : @{};
+    _rhMode = [r[@EKPANEL_RESULT_RHMODE] boolValue];
     [self.tableView reloadData];
 }
 
@@ -186,7 +193,8 @@ enum {
         case kSectionInjection: return @"Tweak injection";
         case kSectionLogging:   return @"Log";
         case kSectionJetsam:    return @"Jetsam memory";
-        case kSectionChoicy:    return @"Per-app injection";
+        case kSectionChoicy:    return @"Per-app injection (Choicy)";
+        case kSectionRH:        return @"RootHide injection";
         default:                return nil;
     }
 }
@@ -206,6 +214,9 @@ enum {
             return @"Choicy does the work: the dylib it injects reads these "
                     "settings and skips the tweaks you turn off, the next time "
                     "that app starts.";
+        case kSectionRH:
+            return @"The jailbreak itself decides, from its own whitelist: "
+                    "only the apps switched on get tweaks.";
         default:
             return @"Turns injection off and force-quits SpringBoard, so it "
                     "comes back in safe mode with no tweak loaded. Use it when "
@@ -218,6 +229,7 @@ enum {
         case kSectionInjection: return 2;
         case kSectionLogging:   return 3;
         case kSectionChoicy:    return 1;
+        case kSectionRH:        return 1;
         case kSectionJetsam:    return _jetsamKeys.count + 1;
         default:                return 1;
     }
@@ -275,6 +287,13 @@ enum {
         return cell;
     }
 
+    if (ip.section == kSectionRH) {
+        UITableViewCell *rh = [self plainCell];
+        rh.textLabel.text = @"Choose apps…";
+        rh.textLabel.textColor = self.view.tintColor;
+        rh.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
+        return rh;
+    }
     if (ip.section == kSectionDanger) {
         UITableViewCell *danger = [self plainCell];
         danger.textLabel.text = @"Kill SpringBoard";
@@ -356,6 +375,17 @@ enum {
                 [self runAction:@EKPANEL_ACTION_CHOICY payload:@{@"choicy": s}];
             }];
         [self.navigationController pushViewController:c animated:YES];
+        return;
+    }
+
+    if (ip.section == kSectionRH) {
+        EKRHAppsController *rh = [[EKRHAppsController alloc]
+            initWithEntries:_rhEntries
+                whitelistOn:_rhMode
+                     onSave:^(NSDictionary *entries) {
+            [self runAction:@EKPANEL_ACTION_RHINJECT payload:@{@"rhinject": entries}];
+        }];
+        [self.navigationController pushViewController:rh animated:YES];
         return;
     }
 
